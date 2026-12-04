@@ -1,0 +1,3 @@
+include README.md LICENSE THIRD_PARTY_NOTICES.md
+recursive-include examples *.json *.py
+recursive-include tests *.py

@@ -1,0 +1,32 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install '.[test,camera]'
+      - run: python -m pytest -q
+      - name: Check Open3D geometry export
+        if: matrix.python == '3.12'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0
+          python -m pip install '.[test,viewer]'
+          python -c "import open3d; print(open3d.__version__)"
+          python -m pytest tests/test_viewer.py -q
+      - run: python -m build
+      - run: |
+          python -m venv /tmp/calibration-tools-wheel
+          /tmp/calibration-tools-wheel/bin/python -m pip install dist/*.whl 'opencv-python-headless>=4.8'
+          cd /tmp
+          /tmp/calibration-tools-wheel/bin/calibrate-sensors "$GITHUB_WORKSPACE/examples/points.json" -o result.json
+          /tmp/calibration-tools-wheel/bin/python "$GITHUB_WORKSPACE/examples/check_result.py" result.json "$GITHUB_WORKSPACE/examples/expected.json"
+          /tmp/calibration-tools-wheel/bin/calibrate-sensors "$GITHUB_WORKSPACE/examples/camera.json" -o camera-result.json
+          /tmp/calibration-tools-wheel/bin/python "$GITHUB_WORKSPACE/examples/check_result.py" camera-result.json "$GITHUB_WORKSPACE/examples/camera-expected.json"
